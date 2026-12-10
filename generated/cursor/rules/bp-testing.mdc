@@ -37,6 +37,7 @@ alwaysApply: false
 
 ## Unit and integration tests
 
-- Unit tests live in the component's own `src/test/java`.
+- Unit tests live in the component's own `src/test/java`. Collaborators are Mockito mocks; Mockito is also fine for a small wrapper of a framework client (a publisher around `RabbitTemplate`). No hand-rolled fakes.
+- No test in between (see "Two kinds of test, nothing in between" in bp-coding-general): no Spring context with MockMvc, and no Testcontainers database or broker, to check one class.
 - Integration tests live in their own `<component>-integ-tests` module. It is skipped by the default build (`skipTests` true) and runs through the project's script.
 - Integration tests run against real infrastructure (see "Testing (every language)" in bp-coding-general). When they write shared data, follow "Test data isolation" in the architecture rules.

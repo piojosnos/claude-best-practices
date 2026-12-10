@@ -11,11 +11,13 @@ Language-agnostic design rules for services and multi-module systems.
 
 - Build what is needed now. Cross-cutting features (authentication and authorization, metrics, scheduling) come when a requirement asks for them.
 - Prefer the straightforward solution to a clever abstraction. Optimize for speed of iteration and ease of understanding, not ceremony.
+- Record a suggestion; do not build it. When research or planning surfaces an optional mechanism, helper or extra test, write it down as a todo with its tradeoff and one line on whether it adds value now. Review those todos at the start of each phase or iteration; only what is judged valuable goes on the roadmap.
 
 ## A shared module for shared behavior
 
 - When several implementations share behavior (orchestration, retry, logging, utilities), extract it into a dedicated module. Adding an implementation then means writing only its own logic.
 - Create the shared module when the second implementation needs it, or when the first grows complex enough to benefit from the split; not before.
+- Shared contracts live in their own modules: queue message records in one, the table models of a shared database (entities and repositories) in another. A service depends on them and never keeps its own copy.
 
 ## Idempotent operations
 
@@ -33,7 +35,18 @@ Language-agnostic design rules for services and multi-module systems.
 
 ## Data ownership
 
-- Each service owns its database: its own instance or schema, user and credentials. Services never share a database; they talk through their APIs.
+- Each service owns its database: its own instance or schema, user and credentials. Other services reach that data through the owner's API.
+- Accepted exception: two tightly paired parts may share a few tables to coordinate, for example a control plane and its data plane, or the synchronous and the asynchronous side of one system. Say which case justifies it. The cleaner form, an API call to the side that owns the data, stays the ideal.
+- Antipattern: many services or workers sharing one database, or a workflow of several steps that each hold business logic and coordinate through shared tables.
+- When tables are shared, their models live in one shared module (see "A shared module for shared behavior").
+
+## One deployable, one role
+
+- A deployable is exactly one of: an HTTP service, a background consumer (queue listener, worker) or a one-shot job. Never an HTTP service that also consumes a queue or runs background work.
+- An HTTP service may publish a message while it handles a request; that is an outbound call, not background work.
+- A consumer exposes only its health endpoints, for the platform's probes.
+
+Why: serving requests and doing background work in one process couples their scaling, their failure modes and their deploys.
 
 ## Containers
 
