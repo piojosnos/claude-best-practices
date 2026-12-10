@@ -49,3 +49,8 @@ Applies to Spring Boot services, on top of the Java rules.
 ## Jackson
 
 - Defaults: pretty print, properties sorted alphabetically, non-null inclusion only, ISO-8601 dates.
+- The defaults hold for every mapper, not only the one Spring configures: a hand-built `JsonMapper.builder()` sets `INDENT_OUTPUT` and `SORT_PROPERTIES_ALPHABETICALLY` too. Set them whenever a new app or mapper is added.
+
+## Health
+
+- Expose the Actuator health endpoint with its probes. It is the readiness signal for a deployment and the one the integration suite waits for.

@@ -17,6 +17,13 @@ Language-agnostic conventions for new application code.
 
 - Use full descriptive names (`macroContribution`, not `m`; `resourcePath`, not `p`). The cost of typing is trivial; ambiguous one-letter names compound across grep, review, and refactor.
 - Sanctioned short forms (the only ones): loop counters `i` / `j` / `k`; caught exceptions `e`; `StringBuilder` -> `strbld`, `StringBuffer` -> `strbuf`.
+- Name a variable, field or parameter after its type (`RestClient restClient`, `ComponentRequest componentRequest`), not a shortened or purpose name. Depart from it only for a strong reason: the name mirrors a JSON field or database column (`result`, `status`), or several values of one type meet in one scope. Collections keep the suffix rule below.
+
+## Names say what a thing does
+
+- A method name says what the caller does with the answer (`isRetryable`, `isReadyToTakeTraffic`), never a vague word such as `settled`.
+- A file or module is named for its action (`run_python_tests.py`, `check_chart_renders.py`), not for a topic (`python_check.py`, `chart_check.py`). A module that backs a script takes the script's name.
+- A test name says the behavior and the condition (`test_check_fails_with_the_diff_when_the_render_differs`). Prefer a better name to a comment on the test.
 
 ## Collection naming: type suffix
 
@@ -48,6 +55,7 @@ Applies to every language. In brace languages it looks like the bullets below; i
 - No "rationale of past changes" comments (`// was X`, `// pre-N this did Y`). They rot and add nothing over `git log` and `git blame`.
 - No planning-document or internal-ID references in code (for example a comment citing a planning file and a decision number, or a phase ID). External readers do not have those docs. State the reasoning self-contained if a design choice is non-obvious.
 - Forward-looking design context IS fine when it answers "why not the obvious thing?" Keep it short and self-contained.
+- A comment says only what the code cannot: a reason that is not obvious. Never restate what a name already says (`// Returns the user id` above `getUserId()`). One short line, or no comment; when in doubt, leave it out.
 - `TODO:` is fine for tracked work; prefer `// TODO(<phase/ticket>): <action>` so it has an owner and a deadline.
 - ASCII only inside source files: no smart quotes, arrows, ellipses, em or en dashes. Use `->`, `...`, plain quotes.
 
@@ -65,7 +73,18 @@ Applies to every language. In brace languages it looks like the bullets below; i
 - Name a literal that carries meaning (a key, a status, a limit, a file name) as a constant, so its meaning and every use are one search away.
 - Declare the constant in the narrowest scope that uses it: the class, not a shared constants file. A value that only some temporary special case needs stays private to that code and leaves with it.
 - In tests, name fixture values too, and prefer abstract ones (`kind1`, `kind2`) unless the test is about that exact value.
+- A bare number in a condition is a magic literal too: `code >= 500` becomes `code >= FIRST_SERVER_ERROR_CODE`, `code == 0` becomes `code == NO_HTTP_RESPONSE_CODE`. A reviewer should not have to guess what the number means.
 - Exceptions: `0`, `1` and the empty string, when their meaning is plain where they appear.
+
+## Long calls: one argument per line
+
+- A call with about four or more arguments, above all arguments that are calls themselves (`job.getJobId(), job.getStatus(), ...`), puts one argument per line. A short call stays on one line.
+
+## A concept gets its own small class
+
+- A cross-cutting concept (tracing, JSON comparison, validation messages, idempotency) lives in a small class with one job, its own simple test and no dependency on one service. Nobody re-implements it, and it can move to a shared module later.
+- The smell: a helper widened to package-private or static only so a test can reach it. Extract it into its own class and test that class directly.
+- Keep it in a `util` package until a second consumer needs it elsewhere.
 
 ## No duplicated utility code
 
@@ -121,17 +140,46 @@ Applies to every language. In brace languages it looks like the bullets below; i
 - A bug fix starts with a test that reproduces the bug and fails. Then fix the code and watch the test pass.
 - New behavior ships with its tests, planned as part of the work, not added afterwards.
 - A test asserts something meaningful about behavior. Reject a test that only runs code or asserts something trivially true.
-- Prefer real infrastructure to mocks: run the code against the real database, service or tool where practical. Mock only an external boundary you cannot control (a third-party network service, the clock).
 - Each test starts from a clean state and never depends on another test or on execution order.
 - Commit test fixtures to the repo, so a run is reproducible.
+
+### Two kinds of test, nothing in between
+
+- **Unit test:** one class or module. Mock its collaborators where needed; cheap local things (a temp folder) are fine. It runs anywhere, including a sandbox with no Docker.
+- **Integration test:** the deployed system end to end, through its public API. It does not read the database or the queue behind the API.
+- Nothing in between: no test that runs part of the app half wired, such as an application context with a real database but no server, or a container started to check one class.
+- No hand-rolled fakes of external tools (`docker`, `kubectl`, `helm`): nothing that copies a tool's behavior (subcommands, state, branching on its arguments). Mock the small wrapper of ours that calls them, or test end to end.
+- A stand-in that only prints a fixed answer is a mock, not a fake: when the code under test runs a program and reads its output, a one-line script on the `PATH` the test passes in is fine.
+- Each language rule says how a mock comes in.
+
+### When a test earns its place
+
+Ask "whose logic does this assert?" Write the test only when the answer is "ours".
+
+- Test logic the project owns that makes a decision: branching, mapping rules, loops, error handling that chooses what happens.
+- Do not test:
+  - framework or library behavior, directly or through our code (assert a library's result only where our logic depends on it);
+  - records, getters and setters, configuration, the presence of an annotation;
+  - a constant or a message string restated;
+  - a method that only throws or only delegates;
+  - the tests' own helpers;
+  - a rule a code review can check by reading.
+- A tiny rule of ours earns a test when getting it wrong is a real bug. Example: ids compared with `equals`, not `==` (which compares objects in Java), so a replayed message with the same id is not taken for a conflict.
+- A helper that exists only for tests says so in its name and in a warning comment, above all when it does something real code must never do. For example `BrokenRequestsForTests`, with `WARNING: tests only; use the real client everywhere else`.
 
 ### Keep the suite small and plain
 
 - Every test earns its place: it would catch a plausible regression in code the project owns. Skip scenarios that are extremely unlikely, near-duplicate variants of a check already made, and behavior that is obviously true.
-- Never test a framework or library, directly or through your own code. Assert a library's result only where your logic depends on it.
 - One clear test per behavior. Use a table of inputs only when the inputs really lead to different outcomes.
 - Keep a test plain: setup, action, assertion. Add a helper only when several tests share it.
 - When the list of possible tests is long, propose the short list and let the user add more, rather than writing them all.
+
+### Integration tests of a service
+
+- The base URL is a setting that defaults to localhost, so one suite runs against every environment. A test that breaks things (restarts a pod) runs only where the team controls the cluster.
+- Before the tests start, wait for the service's health endpoint, never for a business call.
+- Call the service through a typed client for its API. Keep a raw request helper only for requests that client cannot express.
+- The default build skips the suite; it runs through its own profile or the project's script.
 
 ### Logging
 

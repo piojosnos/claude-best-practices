@@ -69,7 +69,11 @@ Read the full diff file by file. Every check below runs on it.
 
 ## Step 7: Tests
 
-- Apply the testing rules to every test the diff touches.
+- Apply the testing rules to every test the diff touches. Check each test against
+  "Two kinds of test, nothing in between" and "When a test earns its place" in the
+  general coding rules, and flag every test that fails them for removal.
+- When the diff removes or trims tests, check the PR description carries the proof
+  the git workflow rules ask for.
 - When the diff changes a shared message or format, re-read every assertion that
   matches on it; a `contains` check can turn into one that passes on any failure.
 - Run the project's build and full test suite with its own scripts. When the change

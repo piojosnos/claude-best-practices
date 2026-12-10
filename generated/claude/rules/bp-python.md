@@ -61,6 +61,7 @@ paths:
 ## Testing
 
 - Use pytest. Shared setup (connections, cleanup, config overrides) lives in `conftest.py` fixtures, so test files hold the assertions.
-- To change behavior in a test, prefer, in this order: a config override, a wrapper executable that stands in for a real one, dependency injection, then `unittest.mock.patch` for a true external boundary (network, clock). Use `patch` only as a context manager or decorator, never as a raw attribute assignment.
+- A unit test passes its mocks in through dependency injection, so the reader sees the fake at the call; a config override is fine too. Use `unittest.mock.patch` only for a boundary you cannot inject (the clock, a network call inside third-party code), and only as a `with` block, never as a raw attribute assignment.
+- When the code runs a program and reads its output, the test may write a one-line stand-in that prints a fixed answer into a temp folder, and pass that folder first on the `PATH` of the environment it gives the code. Never a stand-in that copies the program's behavior.
 - A test removes its own data in teardown (`TRUNCATE` or `DELETE`) instead of relying on a transaction rollback.
 - When the code runs on several operating systems, so do its tests. An OS check belongs only in OS plumbing (an executable wrapper), never in business logic.

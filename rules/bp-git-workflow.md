@@ -30,6 +30,12 @@ If work has accidentally landed directly on the target or integration branch, fi
 - Do not `git add -A` when untracked scratch or build dirs are present; stage explicit paths.
 - Do not start coding unprompted. Unless you are executing an already-agreed plan, propose the approach and wait for an explicit go, especially for big changes. A one-line fix that was just asked for is fine; anything with design choices needs the round trip.
 
+## PR descriptions
+
+- Every PR description carries a "Review checklist": a line for what the agent ran (the command and its result), and a line for each check a human does in an environment the agent cannot reach, which the human ticks.
+- A planning or docs PR says that its diff touches only that folder.
+- A PR that removes or trims tests proves nothing was lost: one row per test class (kept, dropped or added, and why), and for every removed assertion the test that now covers it, or a recorded gap.
+
 ## PR review comments
 
 - Always pass `--paginate` to `gh api` when fetching `pulls/{n}/comments` and `pulls/{n}/reviews`. Without it only the first page (about 30 items) comes back and newer comments are silently dropped.
@@ -40,5 +46,6 @@ If work has accidentally landed directly on the target or integration branch, fi
 - Phase work runs through the GSD skills (the `gsd-execute-phase` skill, etc.). The `.planning/` tree is the working surface.
 - Internal phase and decision IDs must not leak into committed source, fixtures, or READMEs.
 - When a phase's discussion starts, ask whether it should be one phase or several, judged by how big its PR will be to review. If a PR still turns out too big, close it and redo the work as several phases.
+- Decide the PR slices while planning, not after: infrastructure first (cluster pieces, schema, wiring, no API change), then the feature on top. Each slice is its own PR off the target branch and green on its own. A review pass over tests or docs is one PR per module or area.
 - Keep planning apart from code: changes to `.planning/`, changes to the agent's own config folder in the repo, and code changes each go on their own branch and PR, never mixed.
 - The `gsd-ship` and `gsd-pr-branch` skills do not cleanly handle a non-default target branch. For phased work that targets an integration branch, push (with approval) and open the PR by hand with `gh pr create --base <target>`.
